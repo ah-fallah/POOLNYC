@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>POOLNYC | Taxi Pooling Research</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/leaflet.js') }}"></script>
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <div class="brand">POOL<span>NYC</span><small>RESEARCH DASHBOARD</small></div>
+  <div class="navtitle">WORKSPACE</div>
+  <nav class="nav">
+    <button class="active" data-page="overview" data-icon="◈"><span>◈ Overview</span></button>
+    <button data-page="before" data-icon="↗"><span>↗ Before Pooling</span></button>
+    <button data-page="network" data-icon="⌘"><span>⌘ Shareability Network</span></button>
+    <button data-page="after" data-icon="⇄"><span>⇄ After Pooling</span></button>
+    <button data-page="validation" data-icon="∿"><span>∿ Validation &amp; Downloads</span></button>
+  </nav>
+  <div class="sidefoot">NYC TAXI POOLING<br>Network-based ride-sharing study<br><span style="color:#F5C400">●</span> Local Flask application</div>
+</aside>
+
+<main>
+<div class="top">
+  <span>RESEARCH / <b id="crumb">OVERVIEW</b></span>
+  <div class="top-right">
+    <div id="activeTripBar" class="trip-bar">
+      <span class="trip-bar-label">ACTIVE TRIP: <b>None</b></span>
+      <button class="pill-btn" onclick="trySampleTrip()" title="Load a random connected &amp; matched trip">Sample Trip</button>
+    </div>
+    <span id="dataStatus" class="status">● DATA DASHBOARD</span>
+  </div>
+</div>
+
+<section id="overview" class="page active">
+  <div class="hero"><div><div class="eyebrow">NETWORK-BASED RIDE SHARING</div><h1>Smarter rides.<br><span style="color:#F5C400">Shared journeys.</span></h1><p>Explore trip data, feasible shared rides, matching results and estimated vehicle-time savings across New York City.</p></div></div>
+  <div class="kpis">
+    <div class="kpi"><label>MAPPED TRIPS</label><strong id="kTrips">—</strong><small>Unique trip records</small></div>
+    <div class="kpi"><label>GRAPH NODES</label><strong id="kNodes">—</strong><small>Trips with ≥ 1 feasible partner</small></div>
+    <div class="kpi"><label>SHAREABILITY EDGES</label><strong id="kEdges">—</strong><small>Feasible pair connections</small></div>
+    <div class="kpi"><label>MAX-WEIGHT SAVINGS</label><strong id="kSave">—</strong><small>Estimated vehicle hours</small></div>
+  </div>
+  <div class="two">
+    <div class="panel"><h3>Algorithm performance</h3><div class="sub">Overall vehicle-time saving across matching strategies</div><div class="chart"><canvas id="overviewChart"></canvas></div></div>
+    <div class="panel"><h3>Network structure</h3><div class="sub">Shareability graph summary metrics</div><div id="graphMetrics" class="metrics"></div></div>
+  </div>
+  <div class="panel" style="margin-bottom:14px"><h3>Algorithm comparison</h3><div class="sub">Matching results across all three strategies</div><div class="tablewrap"><table><thead><tr><th>Algorithm</th><th>Pairs</th><th>Matched Trips</th><th>Coverage (%)</th><th>Solo (h)</th><th>Shared (h)</th><th>Saved (h)</th><th>Saving (%)</th><th>Mean Delay (min)</th></tr></thead><tbody id="overviewAlgoBody"></tbody></table></div></div>
+  <div id="overviewNote" class="note">These values are estimates from the project network model, not verified real-world traffic savings.</div>
+</section>
+
+<section id="before" class="page">
+  <div class="head"><div><div class="eyebrow">STAGE 01</div><h2>Before Pooling</h2><p>Inspect an individual taxi trip before matching.</p></div><div><input id="tripSearch" placeholder="Trip ID, e.g. id3968582"><button class="btn" onclick="findTrip()">Find trip</button></div></div>
+  <div class="panel"><div class="rowhead"><div><h3>Individual trip map</h3><div class="sub">Click any trip or search by Trip ID</div></div><span class="tag">RAW TRIP</span></div><div id="beforeMap" class="map"></div><div class="legend"><span><i class="dot y"></i>Pickup</span><span><i class="dot ring"></i>Drop-off</span><span>Direct origin–destination line</span></div></div>
+  <div class="panel" style="margin-top:14px"><h3>Trip details</h3><div id="tripDetails" class="note">Search for a trip ID (or click a marker on the map) to inspect its details.</div></div>
+</section>
+
+<section id="network" class="page">
+  <div class="head"><div><div class="eyebrow">STAGE 02</div><h2>Shareability Network</h2><p>Trips are vertices; feasible pairs are edges.</p></div><div><input id="graphTrip" placeholder="Focus trip ID"><button class="btn" onclick="loadGraph()">Explore</button></div></div>
+  <div class="two">
+    <div class="panel">
+      <div class="rowhead">
+        <div><h3>Direct connections</h3><div class="sub">Switch between connection graph and real NYC routes</div></div>
+        <div class="seg"><button id="btnNetGraph" class="active" onclick="setNetworkView('graph')">Graph</button><button id="btnNetMap" onclick="setNetworkView('map')">Map</button></div>
+      </div>
+      <div id="networkGraphWrap" class="graph-wrap">
+        <svg id="networkSvg" class="graph" viewBox="0 0 700 360"></svg>
+        <div class="graph-ctrls" aria-label="Graph zoom controls">
+          <button type="button" onclick="zoomNetwork(0.8)" title="Zoom in">+</button>
+          <button type="button" onclick="zoomNetwork(1.25)" title="Zoom out">−</button>
+          <button type="button" onclick="resetNetworkView()" title="Reset view">⟲</button>
+        </div>
+      </div>
+      <div id="networkMap" class="map" style="display:none;height:360px"></div>
+      <div id="networkLegend" class="legend"><span><i class="dot y"></i>Selected</span><span><i class="dot o"></i>Candidates</span><span>★ Max-Weight winner · Drag/scroll to pan &amp; zoom</span></div>
+      <div id="graphNote" class="note">Enter a Trip ID to inspect its direct connections.</div>
+    </div>
+    <div class="panel"><h3>Selected edge details</h3><div class="sub">Click a connection in the table or on the map.</div><div id="edgeSummary" class="note" style="display:none"></div><div id="edgeDetails" class="metrics"><div class="note">No connection selected.</div></div></div>
+  </div>
+  <div class="panel"><h3>Feasible connections</h3><div class="sub">Candidate edges connected directly to the selected trip.</div><div class="tablewrap"><table><thead><tr><th>Trip i</th><th>Trip j</th><th>Pickup gap (s)</th><th>Origin distance (m)</th><th>Shared drive (s)</th><th>Delay i (s)</th><th>Delay j (s)</th><th>Weight</th></tr></thead><tbody id="edgeTable"></tbody></table></div></div>
+</section>
+
+<section id="after" class="page">
+  <div class="head">
+    <div><div class="eyebrow">STAGE 03</div><h2>After Pooling</h2><p>Find the matched partner for a trip under each matching algorithm.</p></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="afterTripSearch" placeholder="Enter Trip ID"><button class="btn" onclick="findAfterTrip()">Find</button><select id="afterAlgo" onchange="showAfterAlgorithm()"><option>Maximum Weight</option><option>Maximum Cardinality</option><option>Cardinality Then Weight</option></select></div>
+  </div>
+  <div id="afterStatus" class="note">Enter a Trip ID and select an algorithm to inspect its matching result.</div>
+  <div id="afterCompareChips" class="algo-chips" style="display:none"></div>
+  <div class="two">
+    <div class="panel"><h3>Selected pair map</h3><div class="sub">Pickup/drop-off coordinates of the selected trip and its matched partner</div><div id="afterMap" class="map short"></div><div class="legend"><span><i class="dot y"></i>Trip i</span><span><i class="dot b"></i>Trip j</span><span><i class="dot ring"></i>Drop-off (Solid = Pickup)</span></div><div class="note">Schematic origin–destination connectors; exact road routing is not stored in these CSVs.</div></div>
+    <div class="panel"><h3>Pair performance</h3><div class="sub">Solo/shared vehicle time and passenger delays</div><div id="pairMetrics" class="metrics"></div><div id="pairTrips" style="margin-top:12px"></div></div>
+  </div>
+</section>
+
+<section id="validation" class="page">
+  <div class="head"><div><div class="eyebrow">STAGE 04</div><h2>Validation &amp; Downloads</h2><p>Integrity audit, constraint sensitivity, and downloadable project datasets.</p></div><button class="btn" onclick="downloadJsonSummary()">Download JSON Summary</button></div>
+  <div class="kpis">
+    <div class="kpi"><label>INTEGRITY ERRORS</label><strong id="vErrors">—</strong><small>Duplicates, self-loops &amp; missing links</small></div>
+    <div class="kpi"><label>DELAY COMPLIANCE</label><strong id="vCompliance">—</strong><small>Pairs within delay bounds</small></div>
+    <div class="kpi"><label>TRIP COVERAGE</label><strong id="vCoverage">—</strong><small>Best graph trip matching rate</small></div>
+    <div class="kpi"><label>SHAREABLE EDGES</label><strong id="vEdges">—</strong><small>Feasible edges evaluated</small></div>
+  </div>
+  <div class="two">
+    <div class="panel"><h3>Constraint sensitivity (edge retention)</h3><div class="sub">Share of feasible edges retained under tighter delay or gap cutoffs</div><div class="chart"><canvas id="sensitivityChart"></canvas></div></div>
+    <div class="panel"><h3>Stop order &amp; integrity</h3><div class="sub">Optimal pickup/drop-off sequence breakdown</div><div id="orderMetrics" class="metrics"></div></div>
+  </div>
+  <div class="panel" style="margin-bottom:14px"><h3>Algorithm integrity audit</h3><div class="sub">Per-algorithm verification checks from validation output</div><div class="tablewrap"><table><thead><tr><th>Algorithm</th><th>Repeated Endpoints</th><th>Duplicate Pairs</th><th>Self Loops</th><th>Missing Nodes</th><th>Missing Edges</th><th>Missing Eval</th><th>Delay Compliance (%)</th></tr></thead><tbody id="valChecksBody"></tbody></table></div></div>
+  <div class="panel"><h3>Data &amp; report downloads</h3><div id="reportsNote" class="sub">Loading dataset availability...</div><div id="downloadCards" class="cards"></div></div>
+</section>
+
+<footer>POOLNYC · TAXI POOLING RESEARCH INTERFACE · LOCAL FLASK APPLICATION</footer>
+</main>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
